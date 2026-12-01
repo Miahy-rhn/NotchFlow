@@ -10,7 +10,7 @@ struct NotchRootView: View {
         let isExpanded = state.isContentExpanded
         let size = isExpanded
             ? state.geometry.expandedSize
-            : state.geometry.compactSize(withBadge: state.compactBadgeVisible)
+            : state.geometry.compactSize(withBadge: state.hasCompactActivity)
         let radius: CGFloat = isExpanded ? 26 : 12
         let shape = UnevenRoundedRectangle(
             bottomLeadingRadius: radius,
@@ -41,14 +41,14 @@ struct NotchRootView: View {
             if isExpanded {
                 ExpandedView(context: context)
                     .transition(.opacity)
-            } else if state.compactBadgeVisible {
-                CompactTimerBadge(timer: context.timer, geometry: state.geometry)
+            } else if let activity = state.compactActivity {
+                CompactActivityView(activity: activity, geometry: state.geometry)
                     .transition(.opacity)
             }
         }
         .frame(width: size.width, height: size.height)
-        // Le badge élargit ou rétrécit le panneau compact en douceur.
-        .animation(preferences.animation, value: state.compactBadgeVisible)
+        // L'activité compacte élargit ou rétrécit le panneau en douceur.
+        .animation(preferences.animation, value: state.hasCompactActivity)
         .animation(.easeInOut(duration: 0.35), value: context.music.artwork != nil)
         .animation(.easeInOut(duration: 0.35), value: state.selectedWidget)
         .clipShape(shape)
@@ -56,8 +56,8 @@ struct NotchRootView: View {
         .onHover { state.hoverChanged($0) }
         .onTapGesture {
             if state.mode == .compact {
-                // Un clic sur le minuteur ouvre directement l'onglet Minuteur.
-                if state.compactBadgeVisible { state.selectedWidget = .timer }
+                // Un clic sur l'information de l'encoche ouvre directement le widget concerné.
+                if let activity = state.compactActivity { state.selectedWidget = activity.widget }
                 state.expand()
             }
         }

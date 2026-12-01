@@ -15,16 +15,11 @@ final class TimerModel {
         case finished
     }
 
-    private(set) var phase: Phase = .idle {
-        didSet { onPhaseChange?(phase) }
-    }
+    private(set) var phase: Phase = .idle
     /// Durée choisie (en secondes), utilisée au démarrage et à la réinitialisation.
     private(set) var duration: TimeInterval = 5 * 60
     /// Vrai si l'utilisateur a refusé les notifications : le minuteur marche, mais sans alerte système.
     private(set) var notificationsDenied = false
-
-    /// Prévenu à chaque changement d'état (sert à afficher le minuteur sur l'encoche).
-    @ObservationIgnored var onPhaseChange: ((Phase) -> Void)?
 
     @ObservationIgnored private let notifier: TimerNotifying
     @ObservationIgnored private let defaults: UserDefaults

@@ -63,6 +63,29 @@ final class CalendarModel {
         }
     }
 
+    // MARK: - Événement imminent (affiché sur l'encoche)
+
+    /// Prochain événement (hors « toute la journée ») qui commence dans moins de `window` secondes.
+    func imminentEvent(window: TimeInterval = 15 * 60) -> CalendarEvent? {
+        guard isActive, access == .authorized else { return nil }
+        let current = now()
+        return upcoming
+            .filter { !$0.isAllDay && $0.start > current && $0.start.timeIntervalSince(current) <= window }
+            .min { $0.start < $1.start }
+    }
+
+    /// Prochain instant où `imminentEvent` change à cause de l'heure : une fenêtre qui s'ouvre
+    /// (début − `window`) ou un événement qui commence.
+    func nextImminenceBoundary(window: TimeInterval = 15 * 60) -> Date? {
+        guard isActive, access == .authorized else { return nil }
+        let current = now()
+        return upcoming
+            .filter { !$0.isAllDay }
+            .flatMap { [$0.start.addingTimeInterval(-window), $0.start] }
+            .filter { $0 > current }
+            .min()
+    }
+
     /// Demande l'autorisation (appelée après un clic de l'utilisateur), puis recharge.
     func requestAccess() async {
         _ = await service.requestAccess()
