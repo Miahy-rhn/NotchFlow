@@ -18,13 +18,6 @@ protocol NookWidget: AnyObject {
     func enabledChanged(_ enabled: Bool)
 
     func makeView(state: NotchState) -> AnyView
-
-    /// Information à afficher sur l'encoche quand le panneau est réduit, ou nil. Lue sous
-    /// observation : si un modèle lu ici change, l'encoche est réévaluée toute seule.
-    func compactActivity() -> CompactActivity?
-    /// Prochain instant où `compactActivity()` pourrait changer sans qu'aucun modèle ne bouge
-    /// (l'heure qui passe), ou nil.
-    func nextCompactEvaluation() -> Date?
     /// Fond particulier de l'onglet, sinon le fond d'ambiance standard est utilisé.
     func backdrop(notchHeight: CGFloat) -> AnyView?
 }
@@ -34,8 +27,6 @@ extension NookWidget {
     func panelWillExpand() {}
     func enabledChanged(_ enabled: Bool) {}
     func backdrop(notchHeight: CGFloat) -> AnyView? { nil }
-    func compactActivity() -> CompactActivity? { nil }
-    func nextCompactEvaluation() -> Date? { nil }
 }
 
 /// Liste des widgets de l'app. Remplace les `switch` et les cas particuliers qui étaient
@@ -66,22 +57,6 @@ final class WidgetRegistry {
 
     func backdrop(for id: WidgetID, notchHeight: CGFloat) -> AnyView? {
         widgets[id]?.backdrop(notchHeight: notchHeight)
-    }
-
-    /// L'activité compacte la plus prioritaire parmi les widgets activés.
-    func topCompactActivity(isEnabled: (WidgetID) -> Bool) -> CompactActivity? {
-        WidgetID.allCases
-            .filter(isEnabled)
-            .compactMap { widgets[$0]?.compactActivity() }
-            .max { $0.priority < $1.priority }
-    }
-
-    /// Prochain instant où l'une des activités compactes pourrait changer à cause de l'heure.
-    func nextCompactEvaluation(isEnabled: (WidgetID) -> Bool) -> Date? {
-        WidgetID.allCases
-            .filter(isEnabled)
-            .compactMap { widgets[$0]?.nextCompactEvaluation() }
-            .min()
     }
 
     func panelWillExpand(isEnabled: (WidgetID) -> Bool) {

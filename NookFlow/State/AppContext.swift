@@ -54,16 +54,14 @@ final class AppContext {
         self.widgets = registry
         notchState.keyboardWidgets = registry.keyboardWidgets
 
-        // L'encoche affiche l'information la plus prioritaire parmi les widgets activés
-        // (minuteur terminé > minuteur > musique > prochain événement), recalculée dès qu'un
-        // des modèles concernés change.
-        notchState.startTrackingCompactActivity { [weak registry, weak preferences] in
-            guard let registry, let preferences else { return (nil, nil) }
-            let isEnabled: (WidgetID) -> Bool = { preferences.isEnabled($0) }
-            return (registry.topCompactActivity(isEnabled: isEnabled), registry.nextCompactEvaluation(isEnabled: isEnabled))
+        // Le minuteur s'affiche sur l'encoche tant qu'il n'est pas à l'arrêt
+        // (et que son widget n'est pas désactivé dans les préférences).
+        notchState.setTimerActive(timer.phase != .idle)
+        timer.onPhaseChange = { [weak notchState] phase in
+            notchState?.setTimerActive(phase != .idle)
         }
-
         preferences.onChange = { [weak notchState, weak registry, weak preferences] in
+            notchState?.updateBadge()
             notchState?.resolveSelection()
             guard let registry, let preferences else { return }
             registry.syncEnabled(isEnabled: { preferences.isEnabled($0) })

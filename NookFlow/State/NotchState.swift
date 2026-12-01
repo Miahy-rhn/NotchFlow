@@ -68,14 +68,13 @@ final class NotchState {
     /// Widgets qui ont besoin du clavier (renseigné depuis le registre par AppContext).
     @ObservationIgnored var keyboardWidgets: Set<WidgetID> = []
 
-    /// Information affichée sur l'encoche quand le panneau est réduit (voir `CompactActivity`).
-    private(set) var compactActivity: CompactActivity? {
+    /// Vrai quand le panneau compact doit afficher le minuteur (en cours, en pause ou terminé)
+    /// et que le widget Minuteur est activé dans les préférences.
+    var compactBadgeVisible = false {
         didSet {
-            if (oldValue == nil) != (compactActivity == nil) { onCompactActivityChange?(compactActivity != nil) }
+            if oldValue != compactBadgeVisible { onBadgeChange?(compactBadgeVisible) }
         }
     }
-
-    var hasCompactActivity: Bool { compactActivity != nil }
 
     /// Incrémenté à chaque demande de clavier : les vues s'en servent pour reprendre le focus.
     private(set) var keyboardGrantCount = 0
@@ -84,62 +83,30 @@ final class NotchState {
 
     /// Appelé par le contrôleur de fenêtre pour redimensionner le panneau AppKit.
     @ObservationIgnored var onModeChange: ((Mode) -> Void)?
-    /// Appelé quand une activité compacte apparaît ou disparaît (la fenêtre doit alors changer de largeur).
-    @ObservationIgnored var onCompactActivityChange: ((Bool) -> Void)?
+    /// Appelé quand le badge compact apparaît ou disparaît (la fenêtre doit alors changer de largeur).
+    @ObservationIgnored var onBadgeChange: ((Bool) -> Void)?
     /// Renseigné par le contrôleur : donne ou retire l'accès clavier au panneau.
     @ObservationIgnored var setKeyboardAccess: ((Bool) -> Void)?
     /// Renseigné par le contrôleur : indique si le pointeur est encore dans la fenêtre
     /// ou si le panneau est en cours de saisie.
     @ObservationIgnored var isPointerInsidePanel: (() -> Bool)?
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
-    @ObservationIgnored private var activityProvider: (() -> (activity: CompactActivity?, wake: Date?))?
-    @ObservationIgnored private var trackingGeneration = 0
-    @ObservationIgnored private var wakeTask: Task<Void, Never>?
+    @ObservationIgnored private var timerActive = false
 
     func expand() { mode = .expanded }
     func collapse() { mode = .compact }
     func toggle() { mode = (mode == .compact) ? .expanded : .compact }
 
-    // MARK: - Activité compacte
+    // MARK: - Badge du minuteur
 
-    /// Démarre le suivi : `provider` calcule l'activité à afficher et le prochain instant où l'heure
-    /// pourrait la changer. Il est évalué sous observation, donc dès qu'un modèle lu change
-    /// (minuteur, lecture, calendrier, préférences), l'activité est recalculée automatiquement.
-    func startTrackingCompactActivity(_ provider: @escaping () -> (activity: CompactActivity?, wake: Date?)) {
-        activityProvider = provider
-        trackCompactActivity()
+    func setTimerActive(_ active: Bool) {
+        timerActive = active
+        updateBadge()
     }
 
-    private func trackCompactActivity() {
-        guard let provider = activityProvider else { return }
-        // Chaque évaluation invalide les observations précédentes : une seule chaîne reste active.
-        trackingGeneration &+= 1
-        let generation = trackingGeneration
-
-        var result: (activity: CompactActivity?, wake: Date?) = (nil, nil)
-        withObservationTracking {
-            result = provider()
-        } onChange: { [weak self] in
-            // onChange est appelé AVANT la modification : on attend qu'elle soit faite.
-            Task { @MainActor [weak self] in
-                guard let self, self.trackingGeneration == generation else { return }
-                self.trackCompactActivity()
-            }
-        }
-        compactActivity = result.activity
-        scheduleWake(at: result.wake)
-    }
-
-    private func scheduleWake(at date: Date?) {
-        wakeTask?.cancel()
-        wakeTask = nil
-        guard let date else { return }
-        let interval = max(0.5, date.timeIntervalSinceNow)
-        wakeTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(interval))
-            guard !Task.isCancelled, let self else { return }
-            self.trackCompactActivity()
-        }
+    /// À rappeler quand les préférences changent (le widget Minuteur a pu être désactivé).
+    func updateBadge() {
+        compactBadgeVisible = timerActive && preferences.isEnabled(.timer)
     }
 
     // MARK: - Widgets et clavier

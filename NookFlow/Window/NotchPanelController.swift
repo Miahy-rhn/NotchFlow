@@ -25,8 +25,8 @@ final class NotchPanelController {
         state.onModeChange = { [weak self] mode in
             self?.modeChanged(mode)
         }
-        state.onCompactActivityChange = { [weak self] visible in
-            self?.compactActivityChanged(visible)
+        state.onBadgeChange = { [weak self] visible in
+            self?.badgeChanged(visible)
         }
         state.setKeyboardAccess = { [weak self] enabled in
             self?.setKeyboardAccess(enabled)
@@ -109,7 +109,7 @@ final class NotchPanelController {
         guard let screen else { return }
         let size = (mode == .expanded)
             ? state.geometry.expandedSize
-            : state.geometry.compactSize(withBadge: state.hasCompactActivity)
+            : state.geometry.compactSize(withBadge: state.compactBadgeVisible)
         panel.setFrame(ScreenGeometry.frame(size: size, on: screen), display: true)
     }
 
@@ -117,7 +117,7 @@ final class NotchPanelController {
     /// Apparition : la fenêtre s'élargit tout de suite, SwiftUI anime ensuite le contenu.
     /// Disparition : SwiftUI anime d'abord, la fenêtre rétrécit une fois l'animation finie.
     /// Si le panneau est étendu, rien à faire : la bonne taille sera appliquée à la réduction.
-    private func compactActivityChanged(_ visible: Bool) {
+    private func badgeChanged(_ visible: Bool) {
         guard state.mode == .compact else { return }
         transitionTask?.cancel()
         if visible {
